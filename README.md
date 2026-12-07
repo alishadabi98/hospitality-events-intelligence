@@ -143,6 +143,6 @@ Activities: hospitality services; event management, exhibitions, trade fairs and
 The company name is used with permission. Model results are based on public and simulated data and do not represent the company's actual figures.
 
 ## Author
-**Ali** — M.Sc. Applied Computer Science · [GitHub](https://github.com/alishadabi98)
+**Ali Shadabi** — M.Sc. Applied Computer Science · [GitHub](https://github.com/alishadabi98)
 
 Data citation: Antonio, N., de Almeida, A., & Nunes, L. (2019). *Hotel booking demand datasets.* Data in Brief, 22, 41–49. https://doi.org/10.1016/j.dib.2018.11.126
