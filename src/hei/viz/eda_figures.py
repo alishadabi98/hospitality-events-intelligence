@@ -28,7 +28,7 @@ def fig_monthly_kpis(m: pd.DataFrame):
         ax.yaxis.set_major_formatter(fmt)
         ax.tick_params(axis="x", rotation=30)
     axes[0].legend(loc="lower left")
-    fig.suptitle("Monthly KPIs by hotel, Sep 2015 – Aug 2017", x=0.01, ha="left", fontsize=14, fontweight="bold")
+    fig.suptitle("Monthly KPIs by hotel, Sep 2015 to Aug 2017", x=0.01, ha="left", fontsize=14, fontweight="bold")
     fig.tight_layout()
     style.save(fig, FIGURES / "01_monthly_kpis.png")
 

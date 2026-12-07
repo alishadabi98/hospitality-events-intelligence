@@ -1,14 +1,7 @@
-"""Booking-cancellation prediction.
+"""Cancellation model: logistic regression baseline and LightGBM.
 
-Design choices
---------------
-* Only features known at booking time are used (see LEAKY_COLUMNS in hei.data.bookings).
-* Time-based split (train <= 2016-12 arrivals, test = 2017 arrivals) mimics production:
-  the model is always evaluated on the future.
-* Baseline: regularised logistic regression. Main model: LightGBM.
-* The decision threshold is chosen by expected business value (overbooking economics),
-  not by accuracy.
-* SHAP explains global and individual predictions.
+Only columns known at booking time are used. Data is split by arrival date
+(test = 2017) and the decision threshold comes from a simple overbooking cost model.
 """
 from __future__ import annotations
 
@@ -138,7 +131,7 @@ def plot_evaluation(y, preds: dict, bv: pd.DataFrame, best_t: float):
         axes[1].plot(rc, pr, color=c, label=f"{name} (AP {average_precision_score(y, p):.3f})")
     axes[0].plot([0, 1], [0, 1], ls="--", color="#bbbbbb", lw=1)
     axes[0].set(title="ROC curve (2017 hold-out)", xlabel="False positive rate", ylabel="True positive rate")
-    axes[1].set(title="Precision–recall (2017 hold-out)", xlabel="Recall", ylabel="Precision")
+    axes[1].set(title="Precision-recall (2017 hold-out)", xlabel="Recall", ylabel="Precision")
     axes[0].legend(loc="lower right"); axes[1].legend(loc="lower left")
     axes[2].plot(bv.threshold, bv.net_value_eur / 1e6, color=SERIES[0])
     best = bv.loc[bv.threshold.sub(best_t).abs().idxmin()]
@@ -204,7 +197,7 @@ def main():
 
     value = (test["adr"] * test["total_nights"].clip(lower=1)).values
     bv = business_value(yte, p_lgbm, value)
-    best_t = float(bv.loc[bv.net_value_eur.idxmax(), "threshold"])
+    best_t = round(float(bv.loc[bv.net_value_eur.idxmax(), "threshold"]), 2)
 
     results = {
         "split": {"train": "arrivals 2015-07 to 2016-06", "valid": "2016-07 to 2016-12",

@@ -1,11 +1,8 @@
-"""Synthetic (simulated) data for the Events/MICE and E-learning business lines.
+"""Simulated data for the events and e-learning parts of the project.
 
-IMPORTANT: Everything produced here is SIMULATED. No real company records are used.
-The generators encode realistic, documented assumptions (Yerevan seasonality,
-Armenian public holidays, the COVID-19 shock in 2020-21, post-2022 growth in
-international visitors) so that the analytics and ML workflows can be demonstrated
-end-to-end. Every assumption is a named parameter below so it can be reviewed
-and replaced with real figures later.
+No real company records are used here. The assumptions (Yerevan seasonality,
+public holidays, COVID-19 drop in 2020-21, growth after 2022) are the constants
+below, so they can be replaced with real numbers later.
 """
 from __future__ import annotations
 
@@ -14,9 +11,7 @@ import pandas as pd
 
 from hei.config import SEED, SYNTHETIC
 
-# ----------------------------------------------------------------------------- #
 # Shared assumptions
-# ----------------------------------------------------------------------------- #
 # Relative event demand by month in Yerevan (spring & autumn peaks, quiet Jan / Aug)
 MONTH_SEASONALITY = {1: .35, 2: .6, 3: .9, 4: 1.2, 5: 1.45, 6: 1.3, 7: .9,
                      8: .55, 9: 1.4, 10: 1.45, 11: 1.1, 12: .75}
@@ -31,9 +26,7 @@ def _sigmoid(x):
     return 1 / (1 + np.exp(-x))
 
 
-# ----------------------------------------------------------------------------- #
 # Events / exhibitions / trade fairs
-# ----------------------------------------------------------------------------- #
 EVENT_TYPES = {
     #                     share, attendees(mu,sigma lognormal), days, ticket USD, int'l share
     "Conference":          (0.26, (np.log(220), 0.55), (1, 3), 60, 0.35),
@@ -120,9 +113,7 @@ def generate_events(start="2019-04-01", end="2025-12-31", base_per_year=110, see
     return pd.DataFrame(rows)
 
 
-# ----------------------------------------------------------------------------- #
 # E-learning platform for hospitality & event personnel
-# ----------------------------------------------------------------------------- #
 COURSES = [
     # id, title, category, level, modules, hours, price
     ("C01", "Front Office Excellence", "Front Office", "Beginner", 8, 10, 79),
@@ -198,7 +189,7 @@ def generate_elearning(n_learners=4200, start="2020-09-01", end="2025-11-30", se
             quiz1 = float(np.clip(rng.normal(72 + 1.2 * min(lr.experience_years, 10)
                                              - 6 * (c.level == "Advanced"), 13), 0, 100).round(1))
             forum = int(rng.poisson(0.8))
-            # ---- true dropout mechanism (hidden from the model) ----
+            # dropout probability (the model never sees this formula)
             z = (-0.35
                  + 0.035 * c.duration_hours
                  - 0.55 * (payment == "Employer-sponsored")
