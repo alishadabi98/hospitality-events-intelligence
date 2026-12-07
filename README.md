@@ -2,7 +2,7 @@
 
 Data analysis and machine learning project for BAHAR HOSPITALITY CENTER LLC (Yerevan, Armenia). The company works in three areas: hospitality services, events/exhibitions/trade fairs, and e-learning for hospitality and event staff. This repo covers all three, starting with hotel bookings.
 
-Phase 1 is done: data pipeline, KPI analysis and a booking cancellation model.
+Done so far: data pipeline, KPI analysis, a booking cancellation model (phase 1) and a daily demand forecast (phase 2).
 
 ## Data
 
@@ -37,7 +37,7 @@ Main findings:
 - **The two hotels have different seasons.** Resort ADR goes from about 50 EUR in January to 174 EUR in August. City Hotel ADR stays between 85 and 122 EUR, and its cancellation rate is high all year (37-46%).
 - **Travel agents and tour operators (TA/TO)** bring 80% of room revenue, but 41% of their bookings are cancelled, against 18% for direct bookings.
 - **Non-refundable deposits show a 99% cancellation rate.** This is not causal: 97% of these bookings come from Portugal, mostly group and offline-agency blocks with an average lead time of 213 days. It is a known quirk of this dataset and I kept it in mind when reading the model.
-- *(synthetic)* Event volume peaks in May-June and September-October, and international events generate hotel room nights, so the event calendar will be used as an input for the demand forecast in phase 2.
+- *(synthetic)* Event volume peaks in May-June and September-October, and international events generate hotel room nights. With real data from one city, the event calendar would be a natural input for hotel demand forecasting. Here the hotel data is from Portugal and the events are simulated for Yerevan, so I don't join them.
 - *(synthetic)* E-learning dropout is higher for long courses (38% for 20+ hour courses vs. 24% for courses up to 10 hours) and for self-paid learners.
 
 ![Cancellation drivers](reports/figures/03_cancellation_drivers.png)
@@ -69,12 +69,32 @@ SHAP shows that deposit type, country and booking agent have the largest effect 
 
 <img src="reports/figures/09_shap_summary.png" width="650"/>
 
+### Demand forecast (phase 2)
+
+Goal: forecast rooms sold per night for each hotel 7, 14 and 30 days in advance.
+
+The main input is "on the books" (OTB): bookings that already exist on the forecast date and are not cancelled yet. I rebuilt this from the booking and cancellation dates, so for every night and horizon the model only sees what was known at that time. The model predicts the remaining pickup (final rooms minus OTB) from OTB, booking pace over the previous week, recent actuals and calendar features including Portuguese public holidays.
+
+WAPE on nights in Jan - Aug 2017 (train: Oct 2015 - Dec 2016):
+
+| Forecast made | Seasonal naive | Pickup model | LightGBM |
+|---|---|---|---|
+| 7 days before | 10.8% | 4.5% | 3.5% |
+| 14 days before | 11.0% | 6.7% | 4.2% |
+| 30 days before | 14.0% | 11.0% | 5.4% |
+
+Seasonal naive = same weekday in the latest known week. Pickup model = OTB + average pickup by hotel and weekday (a common method in hotels).
+
+![Demand forecast](reports/figures/10_demand_forecast.png)
+
+I also tried forecasting ADR the same way, but LightGBM did not beat the simple baseline (average ADR of the bookings on the books, MAE 1.2-2.8 EUR). At these horizons most rooms are already sold, so the ADR of the night is almost fixed. Details are in `notebooks/03_demand_forecast.ipynb`.
+
 ## Repository layout
 
 ```
 data/synthetic/     simulated events and e-learning data (seed 42)
 data/raw/           downloaded hotel data, not committed
-notebooks/          01 EDA and KPIs, 02 cancellation model
+notebooks/          01 EDA and KPIs, 02 cancellation model, 03 demand forecast
 reports/figures/    charts
 reports/metrics/    model metrics and KPI tables
 src/hei/            package code: data loading, KPIs, models, plotting
@@ -95,6 +115,7 @@ python -m hei.data.download      # hotel bookings csv
 python -m hei.data.synthetic     # events + e-learning tables
 python -m hei.viz.eda_figures    # charts and KPI table
 python -m hei.models.cancellation
+python -m hei.models.demand
 pytest -q
 ```
 
@@ -102,7 +123,6 @@ With `make` installed, `make setup` and `make all` do the same.
 
 ## Next steps
 
-- Phase 2: demand and ADR forecasting, with the event calendar as an extra feature
 - Phase 3: guest segmentation and an e-learning dropout model
 - Phase 4: Streamlit dashboard and a small FastAPI service for the cancellation model
 

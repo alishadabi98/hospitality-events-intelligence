@@ -52,3 +52,17 @@ def test_synthetic_elearning_consistency():
     assert set(enr["course_id"]) <= set(courses["course_id"])
     assert (enr["completed"] + enr["dropped_out"] == 1).all()
     assert enr.loc[enr.completed == 1, "final_score"].notna().all()
+
+
+def test_on_the_books_counts_only_known_bookings():
+    from hei.data.otb import build_daily
+    b = pd.DataFrame({
+        "hotel": ["City Hotel"] * 3, "is_canceled": [0, 1, 0],
+        "arrival_date": pd.to_datetime(["2016-05-20"] * 3), "total_nights": [1, 1, 1],
+        "booking_date": pd.to_datetime(["2016-04-01", "2016-04-01", "2016-05-15"]),
+        "reservation_status_date": ["2016-05-21", "2016-05-01", "2016-05-21"], "adr": [100.0, 80.0, 120.0],
+    })
+    d = build_daily(b, horizons=[7, 30], start="2016-05-01", end="2016-05-31").iloc[0]
+    assert d["rooms"] == 2                 # the cancelled booking did not stay
+    assert d["otb_30"] == 2                # both early bookings, cancellation still in the future
+    assert d["otb_7"] == 1                 # cancelled by then, late booking not made yet
