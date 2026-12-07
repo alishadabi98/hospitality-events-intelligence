@@ -2,7 +2,7 @@
 
 Data analysis and machine learning project for BAHAR HOSPITALITY CENTER LLC (Yerevan, Armenia). The company works in three areas: hospitality services, events/exhibitions/trade fairs, and e-learning for hospitality and event staff. This repo covers all three, starting with hotel bookings.
 
-Done so far: data pipeline, KPI analysis, a booking cancellation model (phase 1) and a daily demand forecast (phase 2).
+Done so far: data pipeline and KPI analysis, a booking cancellation model, a daily demand forecast, booking segmentation and an e-learning dropout model.
 
 ## Data
 
@@ -89,12 +89,38 @@ Seasonal naive = same weekday in the latest known week. Pickup model = OTB + ave
 
 I also tried forecasting ADR the same way, but LightGBM did not beat the simple baseline (average ADR of the bookings on the books, MAE 1.2-2.8 EUR). At these horizons most rooms are already sold, so the ADR of the night is almost fixed. Details are in `notebooks/03_demand_forecast.ipynb`.
 
+### Booking segments (phase 3)
+
+The data has no guest id, so customer-level RFM is not possible. I clustered bookings by stay behaviour (lead time, nights, weekend share, ADR, party size, special requests, repeat guest) with K-Means, k = 6. Silhouette scores are low for every k (about 0.2), so I chose k by how clearly the groups can be described.
+
+| Segment | Bookings | Revenue share | Median lead time | ADR (EUR) | Cancellation |
+|---|---|---|---|---|---|
+| Early planners | 38% | 33% | 143 days | 87 | 51% |
+| Engaged leisure guests | 20% | 36% | 73 days | 136 | 28% |
+| Last-minute short stays | 19% | 9% | 9 days | 86 | 25% |
+| Weekend breaks | 13% | 8% | 34 days | 93 | 32% |
+| Families | 7% | 12% | 67 days | 161 | 37% |
+| Repeat guests | 3% | 2% | 3 days | 65 | 15% |
+
+Early planners are where most cancellations come from, so deposit and overbooking rules matter most there. Engaged leisure guests and families bring almost half of the revenue with 27% of the bookings and are the natural target for upselling and packages.
+
+### E-learning dropout model (phase 3, simulated data)
+
+After a learner's first week in a course, the model estimates the risk that they will not finish. Features are the learner profile, the course, payment type and first-week activity. Train: enrollments before 2025, test: 2025 (1,995 enrollments).
+
+| | Logistic regression | LightGBM |
+|---|---|---|
+| ROC-AUC | 0.69 | 0.67 |
+| Dropouts reached by contacting the top 30% | 49% | 47% |
+
+Since the data comes from my own generator, the model can only rediscover the rules written there. Logistic regression wins because the generator uses a linear formula on the logit scale. SHAP picks up the same drivers I put in (first quiz score, forum activity, payment type, days until first login), which is mainly a check that the pipeline works.
+
 ## Repository layout
 
 ```
 data/synthetic/     simulated events and e-learning data (seed 42)
 data/raw/           downloaded hotel data, not committed
-notebooks/          01 EDA and KPIs, 02 cancellation model, 03 demand forecast
+notebooks/          01 EDA, 02 cancellation, 03 demand forecast, 04 segments, 05 dropout
 reports/figures/    charts
 reports/metrics/    model metrics and KPI tables
 src/hei/            package code: data loading, KPIs, models, plotting
@@ -116,6 +142,8 @@ python -m hei.data.synthetic     # events + e-learning tables
 python -m hei.viz.eda_figures    # charts and KPI table
 python -m hei.models.cancellation
 python -m hei.models.demand
+python -m hei.models.segmentation
+python -m hei.models.dropout
 pytest -q
 ```
 
@@ -123,7 +151,6 @@ With `make` installed, `make setup` and `make all` do the same.
 
 ## Next steps
 
-- Phase 3: guest segmentation and an e-learning dropout model
 - Phase 4: Streamlit dashboard and a small FastAPI service for the cancellation model
 
 ## About the company

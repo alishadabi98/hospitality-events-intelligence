@@ -1,0 +1,27 @@
+{
+  "n_train": 6161,
+  "n_test": 1995,
+  "test_dropout_rate": 0.2987468671679198,
+  "logistic_regression": {
+    "roc_auc": 0.6882540740989489,
+    "pr_auc": 0.4959290944871616,
+    "dropouts_found_in_top_20pct": 0.348993288590604,
+    "dropouts_found_in_top_30pct": 0.4899328859060403
+  },
+  "lightgbm": {
+    "roc_auc": 0.6746441609778797,
+    "pr_auc": 0.47666982031952787,
+    "dropouts_found_in_top_20pct": 0.33557046979865773,
+    "dropouts_found_in_top_30pct": 0.47315436241610737
+  },
+  "top_features_mean_abs_shap": {
+    "first_quiz_score": 0.3076,
+    "forum_posts_first_week": 0.208,
+    "payment_type": 0.1903,
+    "days_to_first_login": 0.1808,
+    "avg_session_minutes_first_week": 0.1759,
+    "logins_first_week": 0.1261,
+    "duration_hours": 0.1216,
+    "primary_device": 0.12
+  }
+}

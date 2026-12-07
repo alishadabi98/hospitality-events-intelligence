@@ -1,0 +1,7 @@
+segment,bookings,median_lead_time,avg_nights,weekend_share,avg_adr,family_share,avg_special_requests,repeat_share,city_hotel_share,ta_to_share,cancellation_rate,revenue_share,share_of_bookings
+Early planners,45159,143.0,4.303,0.209,86.542,0.002,0.18,0.0,0.676,0.898,0.513,0.328,0.379
+Last-minute short stays,22398,9.0,1.7,0.029,86.121,0.012,0.365,0.0,0.645,0.662,0.251,0.092,0.188
+Repeat guests,3747,3.0,1.936,0.203,65.041,0.024,0.626,1.0,0.527,0.334,0.147,0.018,0.031
+Families,8558,67.0,4.084,0.254,160.829,1.0,0.933,0.001,0.583,0.809,0.366,0.125,0.072
+Weekend breaks,15343,34.0,2.173,0.753,93.196,0.018,0.433,0.0,0.737,0.819,0.322,0.077,0.129
+Engaged leisure guests,24003,73.0,4.186,0.235,135.951,0.002,1.453,0.0,0.663,0.9,0.283,0.36,0.201

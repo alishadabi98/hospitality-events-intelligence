@@ -66,3 +66,19 @@ def test_on_the_books_counts_only_known_bookings():
     assert d["rooms"] == 2                 # the cancelled booking did not stay
     assert d["otb_30"] == 2                # both early bookings, cancellation still in the future
     assert d["otb_7"] == 1                 # cancelled by then, late booking not made yet
+
+
+def test_segment_names_are_unique():
+    from hei.models.segmentation import name_segments
+    p = pd.DataFrame({
+        "repeat_share": [0.9, 0, 0, 0, 0, 0], "weekend_share": [0.2, 0.8, 0.1, 0.2, 0.2, 0.2],
+        "median_lead_time": [3, 30, 5, 60, 150, 70], "family_share": [0, 0, 0, 1, 0, 0],
+    })
+    names = name_segments(p)
+    assert len(set(names.values())) == 6
+    assert names[3] == "Families" and names[4] == "Early planners"
+
+
+def test_dropout_features_have_no_leakage():
+    from hei.models.dropout import CATEGORICAL, LEAKY, NUMERIC
+    assert not set(LEAKY) & set(CATEGORICAL + NUMERIC)

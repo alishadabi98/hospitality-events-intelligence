@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: setup data synthetic eda train forecast all test notebooks
+.PHONY: setup data synthetic eda train forecast segments dropout all test notebooks
 
 setup:
 	$(PY) -m pip install -r requirements.txt && $(PY) -m pip install -e .
@@ -17,6 +17,12 @@ eda:
 train:
 	$(PY) -m hei.models.cancellation
 
+segments:
+	$(PY) -m hei.models.segmentation
+
+dropout:
+	$(PY) -m hei.models.dropout
+
 forecast:
 	$(PY) -m hei.models.demand
 
@@ -26,4 +32,4 @@ notebooks:
 test:
 	$(PY) -m pytest -q
 
-all: data synthetic eda train forecast
+all: data synthetic eda train forecast segments dropout
