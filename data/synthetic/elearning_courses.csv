@@ -1,0 +1,13 @@
+course_id,title,category,level,n_modules,duration_hours,price_usd
+C01,Front Office Excellence,Front Office,Beginner,8,10,79
+C02,Revenue Management Fundamentals,Revenue & Sales,Intermediate,10,16,149
+C03,Housekeeping Standards & Quality,Housekeeping,Beginner,6,7,59
+C04,Food & Beverage Service Mastery,F&B,Beginner,9,12,89
+C05,Event Planning & Project Management,Events & MICE,Intermediate,12,20,169
+C06,Exhibition & Trade Fair Operations,Events & MICE,Advanced,10,18,189
+C07,Guest Experience & Complaint Handling,Customer Service,Beginner,6,6,49
+C08,Hospitality Digital Marketing,Revenue & Sales,Intermediate,9,14,129
+C09,"Health, Safety & Food Hygiene",Compliance,Beginner,5,5,39
+C10,Leadership for Hotel Supervisors,Leadership,Advanced,11,22,199
+C11,Data-Driven Hotel Management,Revenue & Sales,Advanced,12,24,219
+C12,Business English for Hospitality,Languages,Intermediate,14,28,99
