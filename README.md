@@ -2,7 +2,7 @@
 
 Data analysis and machine learning project for BAHAR HOSPITALITY CENTER LLC (Yerevan, Armenia). The company works in three areas: hospitality services, events/exhibitions/trade fairs, and e-learning for hospitality and event staff. This repo covers all three, starting with hotel bookings.
 
-Done so far: data pipeline and KPI analysis, a booking cancellation model, a daily demand forecast, booking segmentation and an e-learning dropout model.
+It contains KPI analysis, a booking cancellation model, a daily demand forecast, booking segmentation, an e-learning dropout model, a Streamlit dashboard and a small REST API.
 
 ## Data
 
@@ -36,7 +36,7 @@ Main findings:
 - **Lead time matters a lot.** 10% of bookings made within a week of arrival are cancelled, compared with 68% of bookings made more than a year ahead.
 - **The two hotels have different seasons.** Resort ADR goes from about 50 EUR in January to 174 EUR in August. City Hotel ADR stays between 85 and 122 EUR, and its cancellation rate is high all year (37-46%).
 - **Travel agents and tour operators (TA/TO)** bring 80% of room revenue, but 41% of their bookings are cancelled, against 18% for direct bookings.
-- **Non-refundable deposits show a 99% cancellation rate.** This is not causal: 97% of these bookings come from Portugal, mostly group and offline-agency blocks with an average lead time of 213 days. It is a known quirk of this dataset and I kept it in mind when reading the model.
+- **Non-refundable deposits show a 99% cancellation rate.** This is not causal: 97% of these bookings come from Portugal, mostly group and offline-agency blocks with an average lead time of 213 days. I treat it as a quirk of this dataset, not as a rule.
 - *(synthetic)* Event volume peaks in May-June and September-October, and international events generate hotel room nights. With real data from one city, the event calendar would be a natural input for hotel demand forecasting. Here the hotel data is from Portugal and the events are simulated for Yerevan, so I don't join them.
 - *(synthetic)* E-learning dropout is higher for long courses (38% for 20+ hour courses vs. 24% for courses up to 10 hours) and for self-paid learners.
 
@@ -48,6 +48,7 @@ Goal: estimate at booking time how likely a reservation is to be cancelled.
 
 Setup:
 - Columns that are only known after the outcome are removed: `reservation_status`, `reservation_status_date`, `assigned_room_type`, `booking_changes`, `required_car_parking_spaces` (it is 0 for every cancelled booking).
+- `country` is removed too. The dataset paper says hotels often only learn the guest's real nationality at check-in, so for cancelled bookings the value is less reliable and partly reflects the outcome. With `country` the test ROC-AUC would be 0.882 instead of 0.839, but I don't trust that extra gain.
 - Split by time instead of randomly: train on arrivals Jul 2015 - Jun 2016, choose hyperparameters on Jul - Dec 2016, refit on both, test on Jan - Aug 2017.
 - Baseline: logistic regression. Main model: LightGBM with a small grid search on the validation period.
 
@@ -55,21 +56,21 @@ Test results on 2017 arrivals (40,619 bookings):
 
 | | Logistic regression | LightGBM |
 |---|---|---|
-| ROC-AUC | 0.857 | 0.882 |
-| PR-AUC | 0.814 | 0.837 |
-| Brier score | 0.153 | 0.143 |
+| ROC-AUC | 0.822 | 0.839 |
+| PR-AUC | 0.793 | 0.801 |
+| Brier score | 0.160 | 0.158 |
 
-With a random 75/25 split the same kind of model gets ROC-AUC 0.946. That number is too optimistic because the model sees bookings from the same weeks and groups it is tested on. The time-based number is closer to what a hotel would get in practice.
+With a random 75/25 split the same kind of model gets ROC-AUC 0.914. That number is too optimistic because the model sees bookings from the same weeks and groups it is tested on. The time-based number is closer to what a hotel would get in practice.
 
-**Choosing the threshold.** I picked the cut-off from a simple overbooking calculation instead of using 0.5. If a flagged booking really cancels, the room is resold and the hotel recovers 60% of its value. If the guest arrives anyway, relocating them costs 120% of the booking value. These two numbers are my assumptions and can be changed in `cancellation.py`. Under them the best threshold is 0.48, which flags 29% of bookings and gives about 1.27M EUR net value over the 2017 test period.
+**Choosing the threshold.** I picked the cut-off from a simple overbooking calculation instead of using 0.5. If a flagged booking really cancels, the room is resold and the hotel recovers 60% of its value. If the guest arrives anyway, relocating them costs 120% of the booking value. These two numbers are my assumptions and can be changed in `cancellation.py`. Under them the best threshold is 0.62, which flags 23% of bookings (83% of them really cancel) and gives about 1.10M EUR net value over the 2017 test period.
 
 ![Model evaluation](reports/figures/07_cancellation_model_eval.png)
 
-SHAP shows that deposit type, country and booking agent have the largest effect (they describe who is booking). More special requests lower the risk, while longer lead time and earlier cancellations raise it.
+SHAP shows that deposit type, number of special requests and booking agent have the largest effect. More special requests lower the risk, while longer lead time and earlier cancellations raise it.
 
 <img src="reports/figures/09_shap_summary.png" width="650"/>
 
-### Demand forecast (phase 2)
+### Demand forecast
 
 Goal: forecast rooms sold per night for each hotel 7, 14 and 30 days in advance.
 
@@ -89,7 +90,7 @@ Seasonal naive = same weekday in the latest known week. Pickup model = OTB + ave
 
 I also tried forecasting ADR the same way, but LightGBM did not beat the simple baseline (average ADR of the bookings on the books, MAE 1.2-2.8 EUR). At these horizons most rooms are already sold, so the ADR of the night is almost fixed. Details are in `notebooks/03_demand_forecast.ipynb`.
 
-### Booking segments (phase 3)
+### Booking segments
 
 The data has no guest id, so customer-level RFM is not possible. I clustered bookings by stay behaviour (lead time, nights, weekend share, ADR, party size, special requests, repeat guest) with K-Means, k = 6. Silhouette scores are low for every k (about 0.2), so I chose k by how clearly the groups can be described.
 
@@ -104,7 +105,7 @@ The data has no guest id, so customer-level RFM is not possible. I clustered boo
 
 Early planners are where most cancellations come from, so deposit and overbooking rules matter most there. Engaged leisure guests and families bring almost half of the revenue with 27% of the bookings and are the natural target for upselling and packages.
 
-### E-learning dropout model (phase 3, simulated data)
+### E-learning dropout model (simulated data)
 
 After a learner's first week in a course, the model estimates the risk that they will not finish. Features are the learner profile, the course, payment type and first-week activity. Train: enrollments before 2025, test: 2025 (1,995 enrollments).
 
@@ -115,6 +116,21 @@ After a learner's first week in a course, the model estimates the risk that they
 
 Since the data comes from my own generator, the model can only rediscover the rules written there. Logistic regression wins because the generator uses a linear formula on the logit scale. SHAP picks up the same drivers I put in (first quiz score, forum activity, payment type, days until first login), which is mainly a check that the pipeline works.
 
+## Dashboard and API
+
+`app/dashboard.py` is a Streamlit dashboard with five tabs: hotel KPIs, a cancellation risk form, booking segments, demand forecast results and the (simulated) events and e-learning data.
+
+`app/api.py` serves the cancellation model with FastAPI. It takes bookings in the form a booking system would send them (dates, nights, guests, channel, ...) and computes the model features itself, using the same code path as training.
+
+```bash
+uvicorn app.api:app --reload
+curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
+     -d '[{"arrival_date": "2017-08-10", "booking_date": "2017-02-01", "deposit_type": "No Deposit"}]'
+# [{"cancel_probability": 0.7341, "overbook": true}]
+```
+
+Interactive docs are at http://127.0.0.1:8000/docs.
+
 ## Repository layout
 
 ```
@@ -124,6 +140,7 @@ notebooks/          01 EDA, 02 cancellation, 03 demand forecast, 04 segments, 05
 reports/figures/    charts
 reports/metrics/    model metrics and KPI tables
 src/hei/            package code: data loading, KPIs, models, plotting
+app/                Streamlit dashboard and FastAPI service
 tests/              pytest tests, run by GitHub Actions
 ```
 
@@ -145,13 +162,18 @@ python -m hei.models.demand
 python -m hei.models.segmentation
 python -m hei.models.dropout
 pytest -q
+
+streamlit run app/dashboard.py   # dashboard
+uvicorn app.api:app --reload     # API
 ```
 
 With `make` installed, `make setup` and `make all` do the same.
 
-## Next steps
+## Possible next steps
 
-- Phase 4: Streamlit dashboard and a small FastAPI service for the cancellation model
+- Track experiments with MLflow
+- Retrain the cancellation model on a rolling window and monitor drift
+- Replace the simulated events and e-learning data with real (anonymised) records
 
 ## About the company
 

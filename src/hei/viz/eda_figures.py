@@ -71,7 +71,7 @@ def fig_cancellation_drivers(df):
     axes[2].set_title("Cancellation rate by market segment")
     for ax in axes:
         (ax.yaxis if ax is axes[0] else ax.xaxis).set_major_formatter(mtick.PercentFormatter(1))
-    for ax, vals in [(axes[1], None), (axes[2], None)]:
+    for ax in axes[1:]:
         for p in ax.patches:
             ax.annotate(f"{p.get_width():.0%}", (p.get_width(), p.get_y() + p.get_height() / 2),
                         xytext=(4, 0), textcoords="offset points", va="center", color=TEXT_2, fontsize=9)

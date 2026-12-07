@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: setup data synthetic eda train forecast segments dropout all test notebooks
+.PHONY: setup data synthetic eda train forecast segments dropout all test notebooks dashboard api
 
 setup:
 	$(PY) -m pip install -r requirements.txt && $(PY) -m pip install -e .
@@ -33,3 +33,9 @@ test:
 	$(PY) -m pytest -q
 
 all: data synthetic eda train forecast segments dropout
+
+dashboard:
+	streamlit run app/dashboard.py
+
+api:
+	uvicorn app.api:app --reload

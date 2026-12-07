@@ -8,57 +8,57 @@
     "test_cancellation_rate": 0.38735567099140794
   },
   "logistic_regression": {
-    "roc_auc": 0.8570399061308049,
-    "pr_auc": 0.8135565241771463,
-    "brier": 0.1525551535560116,
-    "f1": 0.6420548207782251,
-    "precision": 0.8090039609699546,
-    "recall": 0.5322232108808949,
+    "roc_auc": 0.821780690732473,
+    "pr_auc": 0.7933364689231424,
+    "brier": 0.15985494036810025,
+    "f1": 0.6385197775030902,
+    "precision": 0.8139649399251526,
+    "recall": 0.5252955383246473,
     "threshold": 0.5
   },
   "lightgbm@0.5": {
-    "roc_auc": 0.8821435013927931,
-    "pr_auc": 0.8369106902109041,
-    "brier": 0.14310616555917902,
-    "f1": 0.6910676339122152,
-    "precision": 0.8158304498269896,
-    "recall": 0.5994025676878099,
+    "roc_auc": 0.838940509335188,
+    "pr_auc": 0.8014091503687082,
+    "brier": 0.15799805901342806,
+    "f1": 0.6381151346332404,
+    "precision": 0.8154043899545185,
+    "recall": 0.524151519003432,
     "threshold": 0.5
   },
   "lightgbm@business_threshold": {
-    "roc_auc": 0.8821435013927931,
-    "pr_auc": 0.8369106902109041,
-    "brier": 0.14310616555917902,
-    "f1": 0.6967934268886788,
-    "precision": 0.814050288820931,
-    "recall": 0.6090631752891826,
-    "threshold": 0.48
+    "roc_auc": 0.838940509335188,
+    "pr_auc": 0.8014091503687082,
+    "brier": 0.15799805901342806,
+    "f1": 0.6247316103379722,
+    "precision": 0.8343245539507221,
+    "recall": 0.4993008770814796,
+    "threshold": 0.62
   },
   "business": {
     "assumptions": {
       "resale_rate": 0.6,
       "walk_cost": 1.2
     },
-    "best_threshold": 0.48,
-    "net_value_eur_on_test": 1267810.674,
-    "share_of_bookings_flagged": 0.28981511115487824
+    "best_threshold": 0.62,
+    "net_value_eur_on_test": 1100198.2859999998,
+    "share_of_bookings_flagged": 0.23181269849085404
   },
   "lightgbm_params": {
-    "num_leaves": 15,
-    "min_child_samples": 200,
-    "n_estimators": 300
+    "num_leaves": 31,
+    "min_child_samples": 100,
+    "n_estimators": 100
   },
-  "naive_random_split_auc": 0.9461873604371489,
+  "naive_random_split_auc": 0.9136414952803255,
   "top_features_mean_abs_shap": {
-    "deposit_type": 1.1652,
-    "country": 0.9959,
-    "agent": 0.7647,
-    "total_of_special_requests": 0.5179,
-    "lead_time": 0.3673,
-    "previous_cancellations": 0.249,
-    "customer_type": 0.2214,
-    "market_segment": 0.2166,
-    "arrival_month": 0.1069,
-    "previous_bookings_not_canceled": 0.0741
+    "deposit_type": 0.8375,
+    "total_of_special_requests": 0.4611,
+    "agent": 0.4204,
+    "lead_time": 0.2912,
+    "previous_cancellations": 0.1416,
+    "customer_type": 0.1278,
+    "market_segment": 0.0685,
+    "adr": 0.0444,
+    "arrival_month": 0.0408,
+    "previous_bookings_not_canceled": 0.0324
   }
 }

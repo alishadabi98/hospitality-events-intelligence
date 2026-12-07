@@ -14,7 +14,8 @@ LEAKY_COLUMNS = [
     "reservation_status_date",  # date of cancellation / check-out
     "assigned_room_type",       # assigned at check-in
     "booking_changes",          # accumulates until arrival / cancellation
-    "required_car_parking_spaces",  # recorded at arrival (~0 for all cancellations)
+    "required_car_parking_spaces",  # recorded at arrival (0 for all cancellations)
+    "country",                  # often only known at check-in (Antonio et al., 2019)
 ]
 
 

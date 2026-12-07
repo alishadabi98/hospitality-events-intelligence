@@ -29,11 +29,13 @@ from hei.viz import style
 from hei.viz.style import SERIES, TEXT_2
 
 TARGET = "is_canceled"
-CATEGORICAL = ["hotel", "meal", "country", "market_segment", "distribution_channel",
+MODEL_FILE = MODELS / "cancellation_lgbm.joblib"
+CATEGORICAL = ["hotel", "meal", "market_segment", "distribution_channel",
                "reserved_room_type", "deposit_type", "customer_type", "agent"]
 # week number / day-of-month are deliberately excluded: with ~1 year of training history
 # they let the model memorise calendar quirks of a single year and hurt future performance.
-NUMERIC = ["lead_time", "arrival_month", "arrival_dow", "stays_in_weekend_nights", "stays_in_week_nights", "total_nights",
+NUMERIC = ["lead_time", "arrival_month", "arrival_dow",
+           "stays_in_weekend_nights", "stays_in_week_nights", "total_nights",
            "weekend_share", "adults", "children", "babies", "total_guests", "is_family",
            "is_repeated_guest", "previous_cancellations", "previous_bookings_not_canceled",
            "has_company", "days_in_waiting_list", "adr", "total_of_special_requests"]
@@ -48,12 +50,20 @@ def prepare(df: pd.DataFrame, top_k: dict | None = None):
     """Collapse rare categories (fit on train only) and cast to category dtype."""
     X = df[FEATURES].copy()
     if top_k is None:
-        top_k = {c: X[c].value_counts().index[:30].tolist() for c in ("country", "agent")}
+        top_k = {"agent": X["agent"].value_counts().index[:30].tolist()}
     for c, keep in top_k.items():
         X[c] = X[c].where(X[c].isin(keep), "other")
     for c in CATEGORICAL:
         X[c] = X[c].astype(str).astype("category")
     return X, top_k
+
+
+def score(bundle: dict, df: pd.DataFrame) -> np.ndarray:
+    """Cancellation probability for new bookings, using a saved model bundle."""
+    X, _ = prepare(df, bundle["top_k"])
+    for c in CATEGORICAL:
+        X[c] = pd.Categorical(X[c].astype(str), categories=bundle["categories"][c])
+    return bundle["model"].predict_proba(X[bundle["features"]])[:, 1]
 
 
 def temporal_split(df):
@@ -220,8 +230,9 @@ def main():
     results["top_features_mean_abs_shap"] = imp.head(10).round(4).to_dict()
 
     (METRICS / "cancellation_model.json").write_text(json.dumps(results, indent=2, default=float))
-    joblib.dump({"model": lgbm, "top_k": top_k, "features": FEATURES, "threshold": best_t},
-                MODELS / "cancellation_lgbm.joblib")
+    categories = {c: list(Xtr[c].cat.categories) for c in CATEGORICAL}
+    joblib.dump({"model": lgbm, "top_k": top_k, "categories": categories, "features": FEATURES,
+                 "threshold": best_t}, MODEL_FILE)
     print(json.dumps({k: v for k, v in results.items() if k != "top_features_mean_abs_shap"},
                      indent=2, default=lambda x: round(float(x), 4)))
     print(imp.head(10))
