@@ -4,8 +4,6 @@ For each stay night d and horizon h, only information available on d - h is used
 rooms on the books at d - h and d - h - 7, past actuals up to d - h - 1 and the calendar.
 Train: nights Oct 2015 - Dec 2016, test: nights Jan - Aug 2017.
 """
-from __future__ import annotations
-
 import json
 import math
 
@@ -23,8 +21,7 @@ from hei.viz.style import SERIES, TEXT_2
 
 TEST_START = pd.Timestamp("2017-01-01")
 PT_HOLIDAYS = holidays.Portugal(years=range(2015, 2018))  # both hotels are in Portugal
-LGBM_PARAMS = dict(n_estimators=400, learning_rate=0.03, num_leaves=15, min_child_samples=20,
-                   subsample=0.8, subsample_freq=1, colsample_bytree=0.8, random_state=SEED, verbose=-1)
+LGBM_PARAMS = dict(n_estimators=400, learning_rate=0.03, num_leaves=15, random_state=SEED, verbose=-1)
 
 
 def add_calendar(d: pd.DataFrame) -> pd.DataFrame:
@@ -34,9 +31,8 @@ def add_calendar(d: pd.DataFrame) -> pd.DataFrame:
     d["day_of_year"] = d["night"].dt.dayofyear
     hol = pd.to_datetime(sorted(PT_HOLIDAYS))
     d["is_holiday"] = d["night"].isin(hol).astype(int)
-    # distance to the closest public holiday (long weekends, bridges)
-    diff = np.abs(d["night"].values[:, None] - hol.values[None, :]).min(axis=1)
-    d["days_to_holiday"] = (diff / np.timedelta64(1, "D")).clip(max=30)
+    # holiday within 3 days (long weekends and bridge days)
+    d["near_holiday"] = d["night"].apply(lambda x: any(abs((x - h).days) <= 3 for h in hol)).astype(int)
     d["hotel_code"] = (d["hotel"] == "City Hotel").astype(int)
     return d
 
@@ -44,17 +40,17 @@ def add_calendar(d: pd.DataFrame) -> pd.DataFrame:
 def features_for_horizon(daily: pd.DataFrame, h: int) -> pd.DataFrame:
     d = add_calendar(daily)
     out = []
+    # every night is in the table, so shift(n) means "n days earlier"
     for _, g in d.groupby("hotel"):
-        g = g.set_index("night").asfreq("D")
-        g["hotel"] = g["hotel"].ffill()
+        g = g.sort_values("night").copy()
         k = math.ceil((h + 1) / 7)
         # latest known actual for the same weekday
         g["same_dow_last_known"] = g["rooms"].shift(7 * k)
         # mean of the last 7 actual nights known at forecast time
         g["last7_mean"] = g["rooms"].shift(h + 1).rolling(7, min_periods=4).mean()
         g["adr_last7_mean"] = g["adr"].shift(h + 1).rolling(7, min_periods=4).mean()
-        out.append(g.reset_index())
-    d = pd.concat(out).dropna(subset=["rooms"])
+        out.append(g)
+    d = pd.concat(out)
     d["otb"] = d[f"otb_{h}"]
     d["otb_adr"] = d[f"otb_adr_{h}"]
     d["pace"] = d[f"otb_{h}"] - d[f"otb_{h + PACE_LAG}"]
@@ -63,7 +59,7 @@ def features_for_horizon(daily: pd.DataFrame, h: int) -> pd.DataFrame:
 
 
 FEATURES = ["hotel_code", "otb", "pace", "otb_adr", "same_dow_last_known", "last7_mean",
-            "adr_last7_mean", "dow", "month", "day_of_year", "is_holiday", "days_to_holiday"]
+            "adr_last7_mean", "dow", "month", "day_of_year", "is_holiday", "near_holiday"]
 
 
 def wape(y, p):

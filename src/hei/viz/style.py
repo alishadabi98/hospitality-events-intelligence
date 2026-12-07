@@ -1,15 +1,13 @@
-"""Consistent, colour-blind-safe chart style for all project figures."""
+"""Shared matplotlib style for the project charts."""
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 
-# Validated categorical palette (fixed order, never cycled)
+# colour-blind friendly colours, used in this order
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 TEXT = "#191919"
 TEXT_2 = "#666666"
 GRID = "#e6e6e6"
 HOTEL_COLORS = {"City Hotel": SERIES[0], "Resort Hotel": SERIES[1]}
-SEQ = "Blues"
-DIVERGING = ["#257de0", "#d9d9d9", "#ec4647"]
 
 
 def apply():

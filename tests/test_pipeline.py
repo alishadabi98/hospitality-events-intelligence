@@ -32,10 +32,12 @@ def test_no_leaky_features_used():
 
 
 def test_business_value_threshold_extremes():
-    y = np.array([1, 0, 1, 0]); p = np.array([0.9, 0.8, 0.2, 0.1]); v = np.ones(4) * 100
-    bv = business_value(y, p, v, thresholds=np.array([0.5, 0.99]))
-    assert bv.loc[1, "net_value_eur"] == 0          # nothing flagged
-    assert bv.loc[0, "net_value_eur"] == pytest.approx(60 - 120)
+    y = np.array([1, 0, 1, 0])
+    p = np.array([0.9, 0.8, 0.2, 0.1])
+    v = np.ones(4) * 100
+    bv = business_value(y, p, v).set_index("threshold")
+    assert bv.loc[0.95, "net_value_eur"] == 0  # nothing flagged
+    assert bv.loc[0.5, "net_value_eur"] == pytest.approx(60 - 120)
 
 
 def test_synthetic_events_are_reproducible_and_valid():

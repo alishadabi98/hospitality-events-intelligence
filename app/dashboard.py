@@ -3,7 +3,7 @@
 Run:  streamlit run app/dashboard.py
 """
 import json
-from datetime import date, timedelta
+from datetime import date
 
 import joblib
 import pandas as pd
@@ -72,7 +72,7 @@ with tab_kpi:
 with tab_risk:
     bundle = model()
     res = json.loads((METRICS / "cancellation_model.json").read_text())
-    st.write(f"LightGBM, tested on 2017 arrivals: ROC-AUC {res['lightgbm@0.5']['roc_auc']:.3f}. "
+    st.write(f"LightGBM, tested on 2017 arrivals: ROC-AUC {res['lightgbm']['roc_auc']:.3f}. "
              f"Bookings above {bundle['threshold']:.2f} are flagged for overbooking.")
     with st.form("booking"):
         a, b, c = st.columns(3)

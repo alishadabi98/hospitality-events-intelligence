@@ -4,7 +4,6 @@ No real company records are used here. The assumptions (Yerevan seasonality,
 public holidays, COVID-19 drop in 2020-21, growth after 2022) are the constants
 below, so they can be replaced with real numbers later.
 """
-from __future__ import annotations
 
 import numpy as np
 import pandas as pd

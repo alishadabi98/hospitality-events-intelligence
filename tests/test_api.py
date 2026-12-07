@@ -12,8 +12,8 @@ class FakeModel:
 
 
 def fake_bundle():
-    from hei.models.cancellation import CATEGORICAL, FEATURES
-    return {"model": FakeModel(), "top_k": {"agent": ["9"]}, "threshold": 0.5, "features": FEATURES,
+    from hei.models.cancellation import CATEGORICAL
+    return {"model": FakeModel(), "top_agents": ["9"], "threshold": 0.5,
             "categories": {c: [] for c in CATEGORICAL}}
 
 

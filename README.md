@@ -48,21 +48,21 @@ Goal: estimate at booking time how likely a reservation is to be cancelled.
 
 Setup:
 - Columns that are only known after the outcome are removed: `reservation_status`, `reservation_status_date`, `assigned_room_type`, `booking_changes`, `required_car_parking_spaces` (it is 0 for every cancelled booking).
-- `country` is removed too. The dataset paper says hotels often only learn the guest's real nationality at check-in, so for cancelled bookings the value is less reliable and partly reflects the outcome. With `country` the test ROC-AUC would be 0.882 instead of 0.839, but I don't trust that extra gain.
+- `country` is removed too. The dataset paper says hotels often only learn the guest's real nationality at check-in, so for cancelled bookings the value is less reliable and partly reflects the outcome. With `country` the test ROC-AUC would be 0.881 instead of 0.837, but I don't trust that extra gain.
 - Split by time instead of randomly: train on arrivals Jul 2015 - Jun 2016, choose hyperparameters on Jul - Dec 2016, refit on both, test on Jan - Aug 2017.
-- Baseline: logistic regression. Main model: LightGBM with a small grid search on the validation period.
+- Baseline: logistic regression. Main model: LightGBM, with the number of leaves and trees chosen on the validation period (9 combinations).
 
 Test results on 2017 arrivals (40,619 bookings):
 
 | | Logistic regression | LightGBM |
 |---|---|---|
-| ROC-AUC | 0.822 | 0.839 |
-| PR-AUC | 0.793 | 0.801 |
-| Brier score | 0.160 | 0.158 |
+| ROC-AUC | 0.821 | 0.837 |
+| PR-AUC | 0.793 | 0.799 |
+| Brier score | 0.160 | 0.159 |
 
-With a random 75/25 split the same kind of model gets ROC-AUC 0.914. That number is too optimistic because the model sees bookings from the same weeks and groups it is tested on. The time-based number is closer to what a hotel would get in practice.
+With a random 75/25 split the same model gets ROC-AUC 0.878. That number is too optimistic because the model sees bookings from the same weeks and groups it is tested on. The time-based number is closer to what a hotel would get in practice.
 
-**Choosing the threshold.** I picked the cut-off from a simple overbooking calculation instead of using 0.5. If a flagged booking really cancels, the room is resold and the hotel recovers 60% of its value. If the guest arrives anyway, relocating them costs 120% of the booking value. These two numbers are my assumptions and can be changed in `cancellation.py`. Under them the best threshold is 0.62, which flags 23% of bookings (83% of them really cancel) and gives about 1.10M EUR net value over the 2017 test period.
+**Choosing the threshold.** I picked the cut-off from a simple overbooking calculation instead of using 0.5. If a flagged booking really cancels, the room is resold and the hotel recovers 60% of its value. If the guest arrives anyway, relocating them costs 120% of the booking value. These two numbers are my assumptions and can be changed in `cancellation.py`. Under them the best threshold is 0.67, which flags 23% of bookings (84% of them really cancel) and gives about 1.11M EUR net value over the 2017 test period.
 
 ![Model evaluation](reports/figures/07_cancellation_model_eval.png)
 
@@ -81,14 +81,14 @@ WAPE on nights in Jan - Aug 2017 (train: Oct 2015 - Dec 2016):
 | Forecast made | Seasonal naive | Pickup model | LightGBM |
 |---|---|---|---|
 | 7 days before | 10.8% | 4.5% | 3.5% |
-| 14 days before | 11.0% | 6.7% | 4.2% |
-| 30 days before | 14.0% | 11.0% | 5.4% |
+| 14 days before | 11.0% | 6.7% | 4.3% |
+| 30 days before | 14.0% | 11.0% | 5.6% |
 
 Seasonal naive = same weekday in the latest known week. Pickup model = OTB + average pickup by hotel and weekday (a common method in hotels).
 
 ![Demand forecast](reports/figures/10_demand_forecast.png)
 
-I also tried forecasting ADR the same way, but LightGBM did not beat the simple baseline (average ADR of the bookings on the books, MAE 1.2-2.8 EUR). At these horizons most rooms are already sold, so the ADR of the night is almost fixed. Details are in `notebooks/03_demand_forecast.ipynb`.
+I also tried forecasting ADR the same way, but LightGBM was not better than the simple baseline (average ADR of the bookings on the books, MAE 1.2-2.8 EUR). At these horizons most rooms are already sold, so the ADR of the night is almost fixed. Details are in `notebooks/03_demand_forecast.ipynb`.
 
 ### Booking segments
 
@@ -126,7 +126,7 @@ Since the data comes from my own generator, the model can only rediscover the ru
 uvicorn app.api:app --reload
 curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
      -d '[{"arrival_date": "2017-08-10", "booking_date": "2017-02-01", "deposit_type": "No Deposit"}]'
-# [{"cancel_probability": 0.7341, "overbook": true}]
+# [{"cancel_probability": 0.7149, "overbook": true}]
 ```
 
 Interactive docs are at http://127.0.0.1:8000/docs.

@@ -3,37 +3,34 @@
 Only columns known at booking time are used. Data is split by arrival date
 (test = 2017) and the decision threshold comes from a simple overbooking cost model.
 """
-from __future__ import annotations
-
 import json
 
 import joblib
 import lightgbm as lgb
 import matplotlib.pyplot as plt
-import matplotlib.ticker as mtick
 import numpy as np
 import pandas as pd
 import shap
-from sklearn.calibration import calibration_curve
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (average_precision_score, brier_score_loss, f1_score,
-                             precision_recall_curve, precision_score, recall_score,
-                             roc_auc_score, roc_curve)
+from sklearn.metrics import (average_precision_score, brier_score_loss, precision_recall_curve,
+                             precision_score, recall_score, roc_auc_score, roc_curve)
+from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from hei.config import FIGURES, METRICS, MODELS, SEED
 from hei.data.bookings import load_bookings
 from hei.viz import style
-from hei.viz.style import SERIES, TEXT_2
+from hei.viz.style import SERIES
 
 TARGET = "is_canceled"
 MODEL_FILE = MODELS / "cancellation_lgbm.joblib"
+
 CATEGORICAL = ["hotel", "meal", "market_segment", "distribution_channel",
                "reserved_room_type", "deposit_type", "customer_type", "agent"]
-# week number / day-of-month are deliberately excluded: with ~1 year of training history
-# they let the model memorise calendar quirks of a single year and hurt future performance.
+# I left out week number and day of month: with only one year of training data
+# the model just memorised the calendar of that year.
 NUMERIC = ["lead_time", "arrival_month", "arrival_dow",
            "stays_in_weekend_nights", "stays_in_week_nights", "total_nights",
            "weekend_share", "adults", "children", "babies", "total_guests", "is_family",
@@ -41,29 +38,35 @@ NUMERIC = ["lead_time", "arrival_month", "arrival_dow",
            "has_company", "days_in_waiting_list", "adr", "total_of_special_requests"]
 FEATURES = CATEGORICAL + NUMERIC
 
-# Overbooking economics (assumptions, EUR, as share of the booking's room revenue)
-RESALE_RATE = 0.60   # share of a cancelled booking's value recovered when we resell the room
-WALK_COST = 1.20     # cost of "walking" a guest who did show up (relocation + compensation + goodwill)
+# Overbooking assumptions, as a share of the booking's room revenue
+RESALE_RATE = 0.60  # recovered when a flagged booking really cancels and the room is resold
+WALK_COST = 1.20    # cost of relocating a flagged guest who shows up after all
 
 
-def prepare(df: pd.DataFrame, top_k: dict | None = None):
-    """Collapse rare categories (fit on train only) and cast to category dtype."""
+def prepare(df, top_agents=None):
+    """Select features, group rare agents into 'other' and make categories."""
     X = df[FEATURES].copy()
-    if top_k is None:
-        top_k = {"agent": X["agent"].value_counts().index[:30].tolist()}
-    for c, keep in top_k.items():
-        X[c] = X[c].where(X[c].isin(keep), "other")
+    if top_agents is None:
+        top_agents = X["agent"].value_counts().index[:30].tolist()
+    X["agent"] = X["agent"].where(X["agent"].isin(top_agents), "other")
     for c in CATEGORICAL:
         X[c] = X[c].astype(str).astype("category")
-    return X, top_k
+    return X, top_agents
 
 
-def score(bundle: dict, df: pd.DataFrame) -> np.ndarray:
-    """Cancellation probability for new bookings, using a saved model bundle."""
-    X, _ = prepare(df, bundle["top_k"])
+def align_categories(X, categories):
+    """Use the training categories, so unseen values become missing."""
+    X = X.copy()
     for c in CATEGORICAL:
-        X[c] = pd.Categorical(X[c].astype(str), categories=bundle["categories"][c])
-    return bundle["model"].predict_proba(X[bundle["features"]])[:, 1]
+        X[c] = pd.Categorical(X[c].astype(str), categories=categories[c])
+    return X
+
+
+def score(bundle, df):
+    """Cancellation probability for new bookings, using the saved model."""
+    X, _ = prepare(df, bundle["top_agents"])
+    X = align_categories(X, bundle["categories"])
+    return bundle["model"].predict_proba(X)[:, 1]
 
 
 def temporal_split(df):
@@ -73,169 +76,143 @@ def temporal_split(df):
     return train, valid, test
 
 
-def metrics(y, p, thr=0.5) -> dict:
-    yhat = (p >= thr).astype(int)
-    return dict(roc_auc=roc_auc_score(y, p), pr_auc=average_precision_score(y, p),
-                brier=brier_score_loss(y, p), f1=f1_score(y, yhat),
-                precision=precision_score(y, yhat), recall=recall_score(y, yhat), threshold=thr)
+def metrics(y, p, threshold=0.5):
+    pred = (p >= threshold).astype(int)
+    return {"roc_auc": roc_auc_score(y, p), "pr_auc": average_precision_score(y, p),
+            "brier": brier_score_loss(y, p), "precision": precision_score(y, pred),
+            "recall": recall_score(y, pred), "threshold": threshold}
 
 
-def business_value(y, p, booking_value, thresholds=np.linspace(0.05, 0.95, 91)):
-    """Net value of overbooking against every booking flagged as 'will cancel'."""
+def business_value(y, p, booking_value):
+    """Net value of overbooking every booking above the threshold, for many thresholds."""
     rows = []
-    for t in thresholds:
-        flag = p >= t
-        gain = (flag & (y == 1)) * booking_value * RESALE_RATE
-        loss = (flag & (y == 0)) * booking_value * WALK_COST
-        rows.append((t, gain.sum() - loss.sum(), flag.mean()))
-    return pd.DataFrame(rows, columns=["threshold", "net_value_eur", "flagged_share"])
+    for t in np.arange(0.05, 0.96, 0.01):
+        flagged = p >= t
+        gain = booking_value[flagged & (y == 1)].sum() * RESALE_RATE
+        loss = booking_value[flagged & (y == 0)].sum() * WALK_COST
+        rows.append({"threshold": round(t, 2), "net_value_eur": gain - loss, "flagged_share": flagged.mean()})
+    return pd.DataFrame(rows)
 
 
-def train_baseline(Xtr, ytr):
+def logistic_baseline():
     pre = ColumnTransformer([
         ("cat", OneHotEncoder(handle_unknown="ignore", min_frequency=20), CATEGORICAL),
         ("num", StandardScaler(), NUMERIC)])
-    model = Pipeline([("pre", pre), ("clf", LogisticRegression(max_iter=2000, C=0.5))])
-    return model.fit(Xtr, ytr)
+    return Pipeline([("pre", pre), ("clf", LogisticRegression(max_iter=2000))])
 
 
-LGBM_BASE = dict(learning_rate=0.03, subsample=0.8, subsample_freq=1, colsample_bytree=0.8,
-                 reg_lambda=5.0, cat_smooth=50, min_data_per_group=200, random_state=SEED, verbose=-1)
-LGBM_GRID = [dict(num_leaves=nl, min_child_samples=mcs, n_estimators=n)
-             for nl, mcs in [(15, 200), (31, 100), (63, 50)] for n in (100, 300, 600, 1200)]
+def lightgbm(num_leaves, n_estimators):
+    return lgb.LGBMClassifier(num_leaves=num_leaves, n_estimators=n_estimators, learning_rate=0.05,
+                              min_child_samples=100, random_state=SEED, verbose=-1)
 
 
-def tune_lgbm(Xtr, ytr, Xva, yva):
-    """Select hyper-parameters on a *temporal* validation window (H2 2016)."""
-    scores = []
-    for params in LGBM_GRID:
-        m = lgb.LGBMClassifier(**LGBM_BASE, **params).fit(Xtr, ytr)
-        scores.append({**params, "valid_auc": roc_auc_score(yva, m.predict_proba(Xva)[:, 1])})
-    scores = pd.DataFrame(scores).sort_values("valid_auc", ascending=False)
-    best = scores.iloc[0][["num_leaves", "min_child_samples", "n_estimators"]].astype(int).to_dict()
-    return best, scores
+def tune_lightgbm(Xtr, ytr, Xva, yva):
+    """Small grid search on the validation period (second half of 2016)."""
+    rows = []
+    for num_leaves in (15, 31, 63):
+        for n_estimators in (100, 300, 600):
+            m = lightgbm(num_leaves, n_estimators).fit(Xtr, ytr)
+            auc = roc_auc_score(yva, m.predict_proba(Xva)[:, 1])
+            rows.append({"num_leaves": num_leaves, "n_estimators": n_estimators, "valid_auc": auc})
+    grid = pd.DataFrame(rows).sort_values("valid_auc", ascending=False)
+    best = grid.iloc[0]
+    return int(best.num_leaves), int(best.n_estimators), grid
 
 
-def train_lgbm(X, y, params):
-    return lgb.LGBMClassifier(**LGBM_BASE, **params).fit(X, y)
-
-
-def random_split_auc(df) -> float:
-    """What a naive random split would report (for comparison only: it leaks the future)."""
-    from sklearn.model_selection import train_test_split
+def random_split_auc(df, num_leaves, n_estimators):
+    """Score with a random 75/25 split, only to compare with the time split."""
     a, b = train_test_split(df, test_size=0.25, random_state=SEED, stratify=df[TARGET])
-    Xa, k = prepare(a)
-    Xb, _ = prepare(b, k)
-    for c in CATEGORICAL:
-        Xb[c] = pd.Categorical(Xb[c].astype(str), categories=Xa[c].cat.categories)
-    m = lgb.LGBMClassifier(**LGBM_BASE, num_leaves=63, min_child_samples=40, n_estimators=1500).fit(Xa, a[TARGET])
+    Xa, agents = prepare(a)
+    Xb, _ = prepare(b, agents)
+    Xb = align_categories(Xb, {c: Xa[c].cat.categories for c in CATEGORICAL})
+    m = lightgbm(num_leaves, n_estimators).fit(Xa, a[TARGET])
     return roc_auc_score(b[TARGET], m.predict_proba(Xb)[:, 1])
 
 
-def plot_evaluation(y, preds: dict, bv: pd.DataFrame, best_t: float):
+def plot_evaluation(y, preds, bv, best_t):
     fig, axes = plt.subplots(1, 3, figsize=(16, 4.4))
-    for (name, p), c in zip(preds.items(), SERIES):
+    for (name, p), color in zip(preds.items(), SERIES):
         fpr, tpr, _ = roc_curve(y, p)
-        axes[0].plot(fpr, tpr, color=c, label=f"{name} (AUC {roc_auc_score(y, p):.3f})")
-        pr, rc, _ = precision_recall_curve(y, p)
-        axes[1].plot(rc, pr, color=c, label=f"{name} (AP {average_precision_score(y, p):.3f})")
+        axes[0].plot(fpr, tpr, color=color, label=f"{name} (AUC {roc_auc_score(y, p):.3f})")
+        prec, rec, _ = precision_recall_curve(y, p)
+        axes[1].plot(rec, prec, color=color, label=f"{name} (AP {average_precision_score(y, p):.3f})")
     axes[0].plot([0, 1], [0, 1], ls="--", color="#bbbbbb", lw=1)
-    axes[0].set(title="ROC curve (2017 hold-out)", xlabel="False positive rate", ylabel="True positive rate")
-    axes[1].set(title="Precision-recall (2017 hold-out)", xlabel="Recall", ylabel="Precision")
-    axes[0].legend(loc="lower right"); axes[1].legend(loc="lower left")
+    axes[0].set(title="ROC curve (2017 test set)", xlabel="False positive rate", ylabel="True positive rate")
+    axes[1].set(title="Precision-recall (2017 test set)", xlabel="Recall", ylabel="Precision")
+    axes[0].legend(loc="lower right")
+    axes[1].legend(loc="lower left")
+
     axes[2].plot(bv.threshold, bv.net_value_eur / 1e6, color=SERIES[0])
-    best = bv.loc[bv.threshold.sub(best_t).abs().idxmin()]
-    axes[2].scatter([best.threshold], [best.net_value_eur / 1e6], s=60, color=SERIES[0], zorder=3,
-                    edgecolor="white", linewidth=2)
-    axes[2].annotate(f"best threshold {best.threshold:.2f}\nnet value €{best.net_value_eur / 1e6:.2f}M",
-                     (best.threshold, best.net_value_eur / 1e6), xytext=(-10, -50),
-                     textcoords="offset points", color=TEXT_2, fontsize=9)
+    best = bv[bv.threshold == best_t].iloc[0]
+    axes[2].scatter(best.threshold, best.net_value_eur / 1e6, s=50, color=SERIES[0], zorder=3)
+    axes[2].annotate(f"threshold {best_t:.2f}\n{best.net_value_eur / 1e6:.2f}M EUR",
+                     (best.threshold, best.net_value_eur / 1e6), xytext=(-10, -45),
+                     textcoords="offset points", fontsize=9)
     axes[2].axhline(0, color="#999999", lw=1)
-    axes[2].set(title="Overbooking value vs. decision threshold", xlabel="Threshold",
-                ylabel="Net value (EUR, millions)")
+    axes[2].set(title="Overbooking value by threshold", xlabel="Threshold", ylabel="Net value (M EUR)")
     fig.tight_layout()
     style.save(fig, FIGURES / "07_cancellation_model_eval.png")
-
-    fig, ax = plt.subplots(figsize=(5.5, 4.4))
-    for (name, p), c in zip(preds.items(), SERIES):
-        frac, mean_p = calibration_curve(y, p, n_bins=10)
-        ax.plot(mean_p, frac, marker="o", ms=5, color=c, label=name)
-    ax.plot([0, 1], [0, 1], ls="--", color="#bbbbbb", lw=1)
-    ax.set(title="Calibration (2017 hold-out)", xlabel="Predicted probability", ylabel="Observed rate")
-    ax.legend()
-    style.save(fig, FIGURES / "08_calibration.png")
 
 
 def plot_shap(model, X):
     sample = X.sample(3000, random_state=SEED)
-    explainer = shap.TreeExplainer(model)
-    sv = explainer.shap_values(sample)
-    sv = sv[1] if isinstance(sv, list) else sv
+    values = shap.TreeExplainer(model).shap_values(sample)
+    if isinstance(values, list):  # older shap versions return one array per class
+        values = values[1]
     plt.figure()
-    shap.summary_plot(sv, sample, max_display=15, show=False, plot_size=(9, 6))
-    plt.title("SHAP: what drives cancellation risk", loc="left", fontweight="bold")
+    shap.summary_plot(values, sample, max_display=15, show=False, plot_size=(9, 6))
+    plt.title("SHAP values for cancellation risk", loc="left", fontweight="bold")
     plt.savefig(FIGURES / "09_shap_summary.png", bbox_inches="tight", dpi=150)
     plt.close("all")
-    imp = pd.Series(np.abs(sv).mean(0), index=sample.columns).sort_values(ascending=False)
-    return imp
+    return pd.Series(np.abs(values).mean(0), index=sample.columns).sort_values(ascending=False)
 
 
 def main():
     style.apply()
     df = load_bookings()
     train, valid, test = temporal_split(df)
-    Xtr, top_k = prepare(train)
-    Xva, _ = prepare(valid, top_k)
-    Xte, _ = prepare(test, top_k)
-    # align category levels with training data
-    for c in CATEGORICAL:
-        cats = Xtr[c].cat.categories
-        Xva[c] = pd.Categorical(Xva[c].astype(str), categories=cats)
-        Xte[c] = pd.Categorical(Xte[c].astype(str), categories=cats)
+    Xtr, agents = prepare(train)
+    categories = {c: list(Xtr[c].cat.categories) for c in CATEGORICAL}
+    Xva = align_categories(prepare(valid, agents)[0], categories)
+    Xte = align_categories(prepare(test, agents)[0], categories)
     ytr, yva, yte = train[TARGET].values, valid[TARGET].values, test[TARGET].values
     print(f"train {len(Xtr):,} | valid {len(Xva):,} | test {len(Xte):,}")
 
-    base = train_baseline(pd.concat([Xtr, Xva]).astype({c: str for c in CATEGORICAL}),
-                          np.r_[ytr, yva])
-    p_base = base.predict_proba(Xte.astype({c: str for c in CATEGORICAL}))[:, 1]
+    # final models are trained on train + valid
+    X_all, y_all = pd.concat([Xtr, Xva]), np.r_[ytr, yva]
 
-    best_params, grid = tune_lgbm(Xtr, ytr, Xva, yva)
+    baseline = logistic_baseline().fit(X_all, y_all)
+    p_lr = baseline.predict_proba(Xte)[:, 1]
+
+    num_leaves, n_estimators, grid = tune_lightgbm(Xtr, ytr, Xva, yva)
     grid.round(4).to_csv(METRICS / "cancellation_lgbm_grid.csv", index=False)
-    print("best params (temporal validation):", best_params)
-    lgbm = train_lgbm(pd.concat([Xtr, Xva]), np.r_[ytr, yva], best_params)
-    p_lgbm = lgbm.predict_proba(Xte)[:, 1]
+    model = lightgbm(num_leaves, n_estimators).fit(X_all, y_all)
+    p_gbm = model.predict_proba(Xte)[:, 1]
 
-    value = (test["adr"] * test["total_nights"].clip(lower=1)).values
-    bv = business_value(yte, p_lgbm, value)
-    best_t = round(float(bv.loc[bv.net_value_eur.idxmax(), "threshold"]), 2)
+    booking_value = (test["adr"] * test["total_nights"].clip(lower=1)).values
+    bv = business_value(yte, p_gbm, booking_value)
+    best = bv.loc[bv.net_value_eur.idxmax()]
 
     results = {
-        "split": {"train": "arrivals 2015-07 to 2016-06", "valid": "2016-07 to 2016-12",
-                  "final_fit": "train + valid", "test": "2017-01 to 2017-08", "n_test": int(len(yte)),
-                  "test_cancellation_rate": float(yte.mean())},
-        "logistic_regression": metrics(yte, p_base),
-        "lightgbm@0.5": metrics(yte, p_lgbm),
-        "lightgbm@business_threshold": metrics(yte, p_lgbm, best_t),
-        "business": {
-            "assumptions": {"resale_rate": RESALE_RATE, "walk_cost": WALK_COST},
-            "best_threshold": best_t,
-            "net_value_eur_on_test": float(bv.net_value_eur.max()),
-            "share_of_bookings_flagged": float(bv.loc[bv.net_value_eur.idxmax(), "flagged_share"]),
-        },
-        "lightgbm_params": best_params,
-        "naive_random_split_auc": float(random_split_auc(df)),
+        "test_bookings": int(len(yte)),
+        "test_cancellation_rate": float(yte.mean()),
+        "logistic_regression": metrics(yte, p_lr),
+        "lightgbm": metrics(yte, p_gbm),
+        "lightgbm_at_best_threshold": metrics(yte, p_gbm, best.threshold),
+        "lightgbm_params": {"num_leaves": num_leaves, "n_estimators": n_estimators},
+        "best_threshold": float(best.threshold),
+        "share_flagged": float(best.flagged_share),
+        "net_value_eur": float(best.net_value_eur),
+        "random_split_auc": random_split_auc(df, num_leaves, n_estimators),
     }
-    plot_evaluation(yte, {"LightGBM": p_lgbm, "Logistic regression": p_base}, bv, best_t)
-    imp = plot_shap(lgbm, Xte)
-    results["top_features_mean_abs_shap"] = imp.head(10).round(4).to_dict()
+    plot_evaluation(yte, {"LightGBM": p_gbm, "Logistic regression": p_lr}, bv, best.threshold)
+    importance = plot_shap(model, Xte)
+    results["top_features_mean_abs_shap"] = importance.head(10).round(4).to_dict()
 
     (METRICS / "cancellation_model.json").write_text(json.dumps(results, indent=2, default=float))
-    categories = {c: list(Xtr[c].cat.categories) for c in CATEGORICAL}
-    joblib.dump({"model": lgbm, "top_k": top_k, "categories": categories, "features": FEATURES,
-                 "threshold": best_t}, MODEL_FILE)
-    print(json.dumps({k: v for k, v in results.items() if k != "top_features_mean_abs_shap"},
-                     indent=2, default=lambda x: round(float(x), 4)))
-    print(imp.head(10))
+    joblib.dump({"model": model, "top_agents": agents, "categories": categories,
+                 "threshold": float(best.threshold)}, MODEL_FILE)
+    print(json.dumps(results, indent=2, default=float))
 
 
 if __name__ == "__main__":

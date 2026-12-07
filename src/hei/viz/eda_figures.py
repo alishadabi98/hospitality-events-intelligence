@@ -1,7 +1,6 @@
 """Generate the EDA / business-insight figures used in the README."""
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mtick
-import numpy as np
 import pandas as pd
 
 from hei.config import FIGURES, METRICS, SYNTHETIC
