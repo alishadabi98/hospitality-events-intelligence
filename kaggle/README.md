@@ -28,7 +28,7 @@ It finds the CSV files by name under `/kaggle/input`, so the folder names Kaggle
 
 **2. Notebook**
 1. Go to Create > New Notebook, then File > Import Notebook and choose `notebook/hospitality-events-intelligence.ipynb`.
-2. In the right panel click Add Input and add both datasets (search for "hotel booking demand" by jessemostipak, and your own synthetic dataset).
+2. In the right panel click Add Input and add both datasets: "Hotel Booking Demand" by jessemostipak, and `alishadabii/yerevan-events-hospitality-elearning-synthetic`.
 3. Run All once to check it, then Save Version > Save & Run All.
 4. Title: `Hotel cancellations, events and e-learning`, then make it Public.
 
@@ -36,7 +36,6 @@ It finds the CSV files by name under `/kaggle/input`, so the folder names Kaggle
 
 ```bash
 pip install kaggle             # needs ~/.kaggle/kaggle.json from Kaggle > Settings > API
-# if your Kaggle username is not alishadabi98, change "id" in both metadata files first
 kaggle datasets create -p kaggle/dataset
 kaggle kernels push -p kaggle/notebook
 ```

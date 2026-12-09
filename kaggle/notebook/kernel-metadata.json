@@ -1,5 +1,5 @@
 {
-  "id": "alishadabi98/hotel-cancellations-events-and-e-learning",
+  "id": "alishadabii/hotel-cancellations-events-and-e-learning",
   "title": "Hotel cancellations, events and e-learning",
   "code_file": "hospitality-events-intelligence.ipynb",
   "language": "python",
@@ -9,7 +9,7 @@
   "enable_internet": false,
   "dataset_sources": [
     "jessemostipak/hotel-booking-demand",
-    "alishadabi98/yerevan-events-hospitality-elearning-synthetic"
+    "alishadabii/yerevan-events-hospitality-elearning-synthetic"
   ],
   "competition_sources": [],
   "kernel_sources": []
