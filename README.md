@@ -142,6 +142,7 @@ reports/metrics/    model metrics and KPI tables
 src/hei/            package code: data loading, KPIs, models, plotting
 app/                Streamlit dashboard and FastAPI service
 tests/              pytest tests, run by GitHub Actions
+kaggle/             dataset and notebook prepared for Kaggle (see kaggle/README.md)
 ```
 
 ## Running it

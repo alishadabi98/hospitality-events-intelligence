@@ -1,0 +1,337 @@
+{
+  "title": "Yerevan Events and E-Learning (Synthetic)",
+  "subtitle": "Simulated events, exhibitions and e-learning dropout data for hospitality",
+  "description": "**This is synthetic (simulated) data.** No real company or personal records are included. The tables were created with a Python generator (`generate_synthetic_data.py`, included in this dataset) for a data science portfolio project about BAHAR HOSPITALITY CENTER LLC, a company in Yerevan, Armenia that works in hospitality services, events and exhibitions, and e-learning for hospitality staff. The company name is used with permission. The company's real operational data is confidential, so none of the numbers here are its real figures.\n\n## Files\n\n| File | Rows | What one row is |\n|---|---|---|\n| `events.csv` | 665 | one event, conference, exhibition or trade fair (Apr 2019 to Dec 2025) |\n| `elearning_courses.csv` | 12 | one online course for hospitality and event staff |\n| `elearning_learners.csv` | 4,200 | one learner on the e-learning platform |\n| `elearning_enrollments.csv` | 8,156 | one learner enrolled in one course (Sep 2020 to Nov 2025) |\n\nJoin keys: `elearning_enrollments.course_id` -> `elearning_courses.course_id`, and `elearning_enrollments.learner_id` -> `elearning_learners.learner_id`.\n\n## How the data was generated\n\nAll assumptions are constants at the top of `generate_synthetic_data.py`, and the random seed is 42. Running the script reproduces these files exactly.\n\n**Events**\n- Event dates follow a monthly seasonality for Yerevan (busy in spring and autumn, quiet in January and August), skip Armenian public holidays, and have fewer events on Sundays.\n- A yearly factor models the COVID-19 drop (2020-21) and growth after 2022. During COVID more events are online or hybrid.\n- Six event types (Conference, Exhibition, Trade Fair, Corporate Event, Gala & Banquet, Training Workshop) each have their own size distribution (lognormal), duration, ticket price and international share.\n- Show-up rate depends on marketing spend per registrant, booking lead time and format, plus noise. Revenue is client fee + tickets + sponsorship + exhibitor booths. Cost is venue + catering + staff + marketing + production.\n- `hotel_room_nights_generated` = attendees x international share x duration x a random factor (0 for online events).\n\n**E-learning**\n- 12 fixed courses. Learners get a job role, experience, country, age, device and employer type. Each learner enrolls in 1 or more courses, mostly in categories that fit their role.\n- First-week activity (days to first login, logins, session length, first quiz score, forum posts) is drawn from simple distributions that depend on device and experience.\n- Dropout is drawn from a logistic formula of course length, payment type, first-week activity, device, experience and course level, plus normal noise. A model trained on this data can only rediscover these rules.\n\n## Known quirks\n- In `elearning_learners.csv` the value `None` in `employer_type` means \"no employer\" (students and job seekers). pandas reads it as missing by default, so use `keep_default_na=False` or fill it with \"None\".\n- `final_score` and `satisfaction_rating` are empty for learners who dropped out.\n- `modules_completed`, `completed`, `final_score` and `satisfaction_rating` are only known at the end of a course. Do not use them as features for a dropout model.\n\n## Suggested uses\n- Practice EDA, KPI reporting and dashboards for an events business.\n- Build an early-warning dropout model using only first-week features, with a time-based split.\n- Combine with the public [Hotel Booking Demand](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand) dataset for a full hospitality analytics project. Example notebook: \"Hotel cancellations, events and e-learning\".\n\nFull project (code, demand forecast, dashboard, API): https://github.com/alishadabi98/hospitality-events-intelligence\n\nAuthor: Ali Shadabi\n",
+  "id": "alishadabi98/yerevan-events-hospitality-elearning-synthetic",
+  "licenses": [
+    {
+      "name": "CC-BY-4.0"
+    }
+  ],
+  "keywords": [
+    "hotels and accommodations",
+    "education",
+    "business",
+    "tabular",
+    "classification"
+  ],
+  "isPrivate": false,
+  "resources": [
+    {
+      "path": "events.csv",
+      "description": "One row per event (synthetic).",
+      "schema": {
+        "fields": [
+          {
+            "name": "event_id",
+            "description": "Event id",
+            "type": "string"
+          },
+          {
+            "name": "event_date",
+            "description": "Start date",
+            "type": "datetime"
+          },
+          {
+            "name": "year",
+            "description": "Year",
+            "type": "integer"
+          },
+          {
+            "name": "month",
+            "description": "Month (1-12)",
+            "type": "integer"
+          },
+          {
+            "name": "event_type",
+            "description": "Conference, Exhibition, Trade Fair, Corporate Event, Gala & Banquet or Training Workshop",
+            "type": "string"
+          },
+          {
+            "name": "format",
+            "description": "In-person, Hybrid or Online",
+            "type": "string"
+          },
+          {
+            "name": "industry",
+            "description": "Industry of the client",
+            "type": "string"
+          },
+          {
+            "name": "client_type",
+            "description": "Corporate, Association, Government / NGO or International Organizer",
+            "type": "string"
+          },
+          {
+            "name": "venue",
+            "description": "Venue type, Virtual for online events",
+            "type": "string"
+          },
+          {
+            "name": "duration_days",
+            "description": "Length in days",
+            "type": "integer"
+          },
+          {
+            "name": "booking_lead_days",
+            "description": "Days between booking the event and the event date",
+            "type": "integer"
+          },
+          {
+            "name": "registered_attendees",
+            "description": "Registered attendees",
+            "type": "integer"
+          },
+          {
+            "name": "actual_attendees",
+            "description": "Attendees who came",
+            "type": "integer"
+          },
+          {
+            "name": "show_up_rate",
+            "description": "actual / registered",
+            "type": "number"
+          },
+          {
+            "name": "ticket_price_usd",
+            "description": "Ticket price in USD (0 = free)",
+            "type": "number"
+          },
+          {
+            "name": "n_exhibitors",
+            "description": "Exhibitors (exhibitions and trade fairs only)",
+            "type": "integer"
+          },
+          {
+            "name": "booth_revenue_usd",
+            "description": "Revenue from exhibitor booths, USD",
+            "type": "number"
+          },
+          {
+            "name": "n_sponsors",
+            "description": "Number of sponsors",
+            "type": "integer"
+          },
+          {
+            "name": "sponsorship_usd",
+            "description": "Sponsorship revenue, USD",
+            "type": "number"
+          },
+          {
+            "name": "marketing_spend_usd",
+            "description": "Marketing spend, USD",
+            "type": "number"
+          },
+          {
+            "name": "international_share",
+            "description": "Share of attendees from abroad",
+            "type": "number"
+          },
+          {
+            "name": "hotel_room_nights_generated",
+            "description": "Estimated hotel room nights created by the event",
+            "type": "integer"
+          },
+          {
+            "name": "revenue_usd",
+            "description": "Total revenue, USD",
+            "type": "number"
+          },
+          {
+            "name": "cost_usd",
+            "description": "Total cost, USD",
+            "type": "number"
+          },
+          {
+            "name": "profit_usd",
+            "description": "revenue - cost, USD",
+            "type": "number"
+          },
+          {
+            "name": "satisfaction_score",
+            "description": "Average attendee rating, 1-5",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "path": "elearning_courses.csv",
+      "description": "Course catalogue (synthetic).",
+      "schema": {
+        "fields": [
+          {
+            "name": "course_id",
+            "description": "Course id",
+            "type": "string"
+          },
+          {
+            "name": "title",
+            "description": "Course title",
+            "type": "string"
+          },
+          {
+            "name": "category",
+            "description": "Course category",
+            "type": "string"
+          },
+          {
+            "name": "level",
+            "description": "Beginner, Intermediate or Advanced",
+            "type": "string"
+          },
+          {
+            "name": "n_modules",
+            "description": "Number of modules",
+            "type": "integer"
+          },
+          {
+            "name": "duration_hours",
+            "description": "Course length in hours",
+            "type": "integer"
+          },
+          {
+            "name": "price_usd",
+            "description": "Price in USD",
+            "type": "integer"
+          }
+        ]
+      }
+    },
+    {
+      "path": "elearning_learners.csv",
+      "description": "Learner profiles (synthetic).",
+      "schema": {
+        "fields": [
+          {
+            "name": "learner_id",
+            "description": "Learner id",
+            "type": "string"
+          },
+          {
+            "name": "signup_date",
+            "description": "Sign-up date",
+            "type": "datetime"
+          },
+          {
+            "name": "job_role",
+            "description": "Job role",
+            "type": "string"
+          },
+          {
+            "name": "experience_years",
+            "description": "Years of work experience",
+            "type": "number"
+          },
+          {
+            "name": "country",
+            "description": "Country",
+            "type": "string"
+          },
+          {
+            "name": "age",
+            "description": "Age",
+            "type": "integer"
+          },
+          {
+            "name": "primary_device",
+            "description": "Desktop, Mobile or Tablet",
+            "type": "string"
+          },
+          {
+            "name": "employer_type",
+            "description": "Hotel, Restaurant, Event Agency, Tour Operator, or None (no employer)",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "path": "elearning_enrollments.csv",
+      "description": "One row per learner and course (synthetic).",
+      "schema": {
+        "fields": [
+          {
+            "name": "enrollment_id",
+            "description": "Enrollment id",
+            "type": "string"
+          },
+          {
+            "name": "learner_id",
+            "description": "Learner id",
+            "type": "string"
+          },
+          {
+            "name": "course_id",
+            "description": "Course id",
+            "type": "string"
+          },
+          {
+            "name": "enroll_date",
+            "description": "Enrollment date",
+            "type": "datetime"
+          },
+          {
+            "name": "payment_type",
+            "description": "Self-paid, Employer-sponsored or Scholarship",
+            "type": "string"
+          },
+          {
+            "name": "days_to_first_login",
+            "description": "Days from enrollment to first login",
+            "type": "integer"
+          },
+          {
+            "name": "logins_first_week",
+            "description": "Logins in the first week",
+            "type": "integer"
+          },
+          {
+            "name": "avg_session_minutes_first_week",
+            "description": "Average session length in the first week, minutes",
+            "type": "number"
+          },
+          {
+            "name": "first_quiz_score",
+            "description": "Score on the first quiz, 0-100",
+            "type": "number"
+          },
+          {
+            "name": "forum_posts_first_week",
+            "description": "Forum posts in the first week",
+            "type": "integer"
+          },
+          {
+            "name": "modules_completed",
+            "description": "Modules finished (known at the end)",
+            "type": "integer"
+          },
+          {
+            "name": "completed",
+            "description": "1 = finished the course",
+            "type": "integer"
+          },
+          {
+            "name": "dropped_out",
+            "description": "1 = dropped out (target)",
+            "type": "integer"
+          },
+          {
+            "name": "final_score",
+            "description": "Final score, empty if dropped out",
+            "type": "number"
+          },
+          {
+            "name": "satisfaction_rating",
+            "description": "Rating 1-5, empty if dropped out",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "path": "generate_synthetic_data.py",
+      "description": "Python script that generates the four CSV files (seed 42)."
+    }
+  ]
+}
